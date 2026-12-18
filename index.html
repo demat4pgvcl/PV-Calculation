@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cable price variation</title>
+<style>
+  :root { --bg:#eef1f0; --panel:#fff; --ink:#1c2321; --muted:#5d6b66; --line:#d9e0dd; --soft:#f6f8f7;
+    --accent:#1f4d3f; --accent-ink:#fff; --accent-soft:#e3efea; --up:#b3261e; --down:#1b7a4b; --focus:#1d5fd1; --warnbg:#fdecea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121716; --panel:#1c2321; --ink:#e8eeeb; --muted:#9aaaa4; --line:#2f3b37; --soft:#222b28;
+      --accent:#7fc4ac; --accent-ink:#10231c; --accent-soft:#233a32; --up:#ff8a80; --down:#6fd3a0; --focus:#7aa7ff; --warnbg:#3a2220; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:22px 18px 60px; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  h1 { font-size:1.55rem; margin:0; letter-spacing:-.01em; }
+  #status { color:var(--muted); margin:2px 0 0; font-size:.92rem; }
+  .tabs { display:flex; gap:4px; }
+  .tabs button { border-radius:6px 6px 0 0; border:0; border-bottom:2px solid transparent; background:transparent; }
+  .tabs button[aria-selected="true"] { border-bottom-color:var(--accent); font-weight:600; background:var(--panel); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  h2 { font-size:1.02rem; margin:0 0 12px; }
+  label { display:block; font-size:.82rem; color:var(--muted); margin-bottom:4px; }
+  input, select, textarea { width:100%; padding:8px 10px; font:inherit; color:var(--ink); background:var(--soft);
+    border:1px solid var(--line); border-radius:6px; transition:border-color .15s, box-shadow .15s, background .15s; }
+  input:hover, select:hover { border-color:var(--muted); }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, summary:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+  button { font:inherit; padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:var(--soft); color:var(--ink); cursor:pointer;
+    transition:background .15s, border-color .15s, transform .1s; }
+  button:hover { border-color:var(--muted); }
+  button:active { transform:scale(.98); }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+  button.x { padding:3px 10px; color:var(--muted); font-size:.85rem; }
+  button.mini { padding:2px 10px; font-size:.82rem; border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .controls { display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; }
+  .controls > div { min-width:200px; }
+  .note { color:var(--muted); font-size:.85rem; margin:6px 0 0; max-width:85ch; }
+  .warn { background:var(--warnbg); color:var(--up); border-radius:6px; padding:8px 12px; font-size:.88rem; margin-top:12px; }
+  .warn:empty { display:none; }
+  .pos { color:var(--up); } .neg { color:var(--down); }
+
+  .line { background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:16px; overflow:hidden; animation:rise .35s ease both; }
+  .lh { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; background:var(--soft); border-bottom:1px solid var(--line); }
+  .lh b { font-size:.95rem; }
+  .lbody { display:grid; grid-template-columns:270px 1fr; }
+  .lin { padding:16px; border-right:1px solid var(--line); display:flex; flex-direction:column; gap:12px; }
+  .lcalc { padding:16px 18px; min-width:0; }
+  .formula { font-family:Consolas,"Courier New",monospace; font-size:.9rem; margin:0 0 12px; padding:8px 12px; background:var(--accent-soft); border-radius:6px; overflow-wrap:anywhere; }
+  .chips { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .chip { background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:.85rem; }
+  .chip b { font-variant-numeric:tabular-nums; }
+  table.steps { width:100%; border-collapse:collapse; }
+  table.steps th { text-align:left; color:var(--muted); font-size:.78rem; font-weight:600; padding:4px 8px 8px; border-bottom:1px solid var(--line); }
+  table.steps th:last-child, table.steps td.amt { text-align:right; }
+  table.steps td { padding:8px; border-bottom:1px solid var(--line); font-size:.94rem; vertical-align:middle; }
+  table.steps td.work { color:var(--muted); font-variant-numeric:tabular-nums; }
+  table.steps td.amt { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  table.steps small { color:var(--muted); }
+  table.steps tr.sub td { background:var(--soft); font-weight:600; }
+  table.steps tr.end td { border-bottom:0; background:var(--accent); color:var(--accent-ink); font-weight:700; font-size:1.08rem; padding:12px 10px; }
+  table.steps tr.end td:first-child { border-radius:8px 0 0 8px; }
+  table.steps tr.end td:last-child { border-radius:0 8px 8px 0; }
+  table.steps tr.end td.work { color:inherit; opacity:.8; font-weight:400; font-size:.85rem; }
+  .src { margin-top:10px; font-size:.8rem; color:var(--muted); }
+  .flash { animation:flash .8s ease; }
+  @keyframes flash { 0% { transform:scale(1.06); } 100% { transform:scale(1); } }
+  @keyframes rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  @media (max-width:780px) { .lbody { grid-template-columns:1fr; } .lin { border-right:0; border-bottom:1px solid var(--line); } }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+
+  .scroll { overflow-x:auto; }
+  table.plain { width:100%; border-collapse:collapse; }
+  table.plain th, table.plain td { padding:6px; text-align:right; border-bottom:1px solid var(--line); font-size:.92rem; }
+  table.plain th { color:var(--muted); font-size:.8rem; font-weight:600; }
+  table.plain th:first-child, table.plain td:first-child { text-align:left; }
+  table.plain td input { text-align:right; padding:5px 6px; }
+  table.plain td:first-child input { text-align:left; }
+  details.item { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
+  details.item summary { cursor:pointer; font-weight:600; }
+  details.item[open] summary { margin-bottom:12px; }
+  details.item .grid { margin-bottom:10px; }
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); padding:20px; width:min(520px, calc(100% - 32px)); max-height:90vh; overflow:auto; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog .grid { grid-template-columns:1fr 1fr; margin:12px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Cable price variation</h1>
+      <p id="status"></p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="dash" aria-selected="true">Calculation</button>
+      <button role="tab" data-tab="set" aria-selected="false">Settings</button>
+    </div>
+  </header>
+
+  <div id="tabDash">
+    <section>
+      <div class="controls">
+        <div><label for="pvMonth">PV month (month calculated for)</label><select id="pvMonth"></select></div>
+        <button id="addRates">Add rates for a month</button>
+      </div>
+      <p class="note">The PV month rates are used for Al, Cc and the other current rates. Each cable has its own base month, set from its tender, which you can change inside the cable panel.</p>
+      <div class="warn" id="warn"></div>
+    </section>
+
+    <div id="rows"></div>
+    <div class="bar" style="margin-top:0"><button id="add" class="primary">Add another cable</button></div>
+  </div>
+
+  <div id="tabSet" hidden>
+    <section>
+      <h2>Cables, base months and variation factors</h2>
+      <div id="items"></div>
+      <div class="bar"><button id="addItem">Add cable</button></div>
+    </section>
+    <section>
+      <h2>Monthly rates (₹ per tonne, first working day of each month)</h2>
+      <div class="scroll"><table id="rateTable" class="plain" style="min-width:900px"></table></div>
+      <div class="bar"><button id="addMonth">Add blank month</button><button id="addIdx">Add rate type</button></div>
+      <p class="note">You can also add a month's rates with the "Add rates for a month" button on the Calculation tab.</p>
+    </section>
+    <section>
+      <h2>Backup</h2>
+      <label for="backup">Copy this text to back up your settings, or paste saved text and apply it.</label>
+      <textarea id="backup" rows="5"></textarea>
+      <div class="bar"><button id="export">Refresh text</button><button id="import">Apply pasted text</button></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h2>Add rates for a month</h2>
+  <p class="note" style="margin:0 0 10px">Rates in ₹ per tonne, for the first working day of the month.</p>
+  <label for="dMonth">Month</label>
+  <input id="dMonth" type="month">
+  <div class="grid" id="dFields"></div>
+  <p class="note" id="dHint"></p>
+  <label for="dUse" style="margin-top:12px">After saving</label>
+  <select id="dUse">
+    <option value="pv">Use this month as PV month</option>
+    <option value="keep">Keep current PV month</option>
+  </select>
+  <div class="bar"><button id="dSave" class="primary">Save rates</button><button id="dCancel">Cancel</button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2});
+const n0 = n => n.toLocaleString("en-IN", {maximumFractionDigits:2});
+const sgn = v => (v >= 0 ? "+" : "−") + fmt(Math.abs(v));
+const KEY = "cablepv.v5";
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const ML = ym => ym ? MON[+ym.split("-")[1] - 1] + "-" + ym.split("-")[0].slice(2) : "–";
+const nextMonth = ym => { let [y, m] = ym.split("-").map(Number); m++; if (m === 13) { m = 1; y++; } return y + "-" + String(m).padStart(2, "0"); };
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+
+// ---------- seed data from PV_Calculation_as_per_Aug-26_IEEMA_f90a0f.xls ----------
+const SYM_DEFAULT = {Al:"al", Cu:"cu", Fe:"fe", TB:"tb", D:"d", PVCc:"pvc", Cc:"pvc"};
+const T = (sym, label, f) => ({sym, idx:SYM_DEFAULT[sym], label, f});
+const F_LT   = "P = Po + Alf (Al − Ao) + CcFAl (Cc − Cco)";
+const F_1C   = "P = Po + Alph (Al − Alo) + Alm (Al − Alo) + Aln (Al − Alo) + CCFAlph (CC − CCo) + CCFAln (CC − CCo)";
+const F_ABC  = "P = Po + Alph (Al − Alo) + Alm (Al − Alo) + CuFtph (Cu − Cuo) + CCF1AlPh (CC − CCo) + CCF2Alph (PVCc − PVCco)";
+const F_XLPE = "P = Po + Alf (Al − Ao) + XLFAl (Cc − Cco) + SMIF (SMIF1 − SMIF0) + CcFAl (PVCc − PVCco) + FeF (Fe − Feo)";
+const PY = "M/s Pymen Cables (India), Delhi", NEO = "M/s Neocab Power Private Limited., Anand", APAR = "M/s Apar Industries Limited., Valsad";
+const R626 = "MGVCL AT No. 626 dated 03.06.26 (Tender opened on 01.01.26)", R725 = "MGVCL AT No. 725 dated 22.06.26 (Tender opened on 24.12.25)";
+const R2615 = "DGVCL CPP Tender no 2615 opened on 17.11.2025 (PGVCL AT 2839 dated 23.04.2026)";
+const R1365 = "UGVCL CPP Tender no 1365 opened on 21.11.2025 (PGVCL AT No. 2896 dated 20.05.2026)";
+let _n = 0;
+const lt = (name, sup, ref, base, po, alf, ccf, ins = 0, fr = 0) => ({id:"i" + (++_n), group:"LT cables", name, supplier:sup, ref, base, po, ins, freight:fr, gst:18, formula:F_LT, terms:[T("Al","Alf",alf), T("Cc","CcFAl",ccf)]});
+const xl = (name, ref, base, po, alf, xlf, smif, ccf, fef, ins = 0, fr = 0, sup = APAR) => ({id:"i" + (++_n), group:"11 kV cables", name, supplier:sup, ref, base, po, ins, freight:fr, gst:18, formula:F_XLPE,
+  terms:[T("Al","Alf",alf), T("Cc","XLFAl",xlf), T("Cu","SMIF",smif), T("PVCc","CcFAl",ccf), T("Fe","FeF",fef)]});
+const one = (name, sup, ref, base, po, a1, a2, a3, c1, c2, fr = 0) => ({id:"i" + (++_n), group:"LT cables", name, supplier:sup, ref, base, po, ins:0, freight:fr, gst:18, formula:F_1C,
+  terms:[T("Al","Alph",a1), T("Al","Alm",a2), T("Al","Aln",a3), T("Cc","CCFAlph",c1), T("Cc","CCFAln",c2)]});
+const abc = (name, ref, base, po, a1, a2, cu, c1, c2, fr) => ({id:"i" + (++_n), group:"11 kV cables", name, supplier:"M/s Tirupati Plastomatics Pvt. Ltd., Jaipur", ref, base, po, ins:0, freight:fr, gst:18, formula:F_ABC,
+  terms:[T("Al","Alph",a1), T("Al","Alm",a2), T("Cu","CuFtph",cu), T("Cc","CCF1AlPh",c1), T("PVCc","CCF2AlPh",c2)]});
+
+const items = [
+  {id:"i" + (++_n), group:"Transformer oil", name:"EHV Grade X-mer Oil", supplier:"M/s Indian Oil Corporation Ltd., Silvassa", ref:"UGVCL CPP Tender No.1366 opened on 20.11.2025 (PGVCL AT No. 2825 dated 29.01.2026)",
+    base:"2025-10", po:70490, ins:0, freight:4000, gst:18, formula:"P = Po + 1.2 (TB − TBo) + 4.8 (D − Do)", terms:[T("TB","TB",1.2), T("D","D",4.8)]},
+  {id:"i" + (++_n), group:"LT cables", name:"2C x 2.5 mm2 Armoured LT PVC Cable", supplier:"M/s R S Industries, Anand", ref:"PGVCL Last recent GeM bid no.6046812 Price Bid-Negotiated Price. (Tender opened on 04.04.2025)",
+    base:"2025-03", po:4238, ins:0, freight:0, gst:18, formula:"P = Po + Alf (Al − Ao) + CcFAl (Cc − Cco) + FeF (Fe − Feo)", terms:[T("Al","Alf",0.0014), T("Cc","CcFAl",0.0139), T("Fe","FeF",0)]},
+  lt("2C x 4 mm2 LT PVC Cable", PY, R626, "2025-12", 1119, 0.0021, 0.0057),
+  lt("4C x 4 mm2 LT PVC Cable", PY, R626, "2025-12", 2330, 0.0042, 0.0113),
+  lt("4C x 6 mm2 LT PVC Cable", PY, R626, "2025-12", 3017, 0.0064, 0.0141),
+  lt("4C x 10 mm2 LT PVC Cable", PY, R725, "2025-11", 55084, 0.107, 0.196),
+  lt("4C x 16 mm2 LT PVC Cable", PY, R725, "2025-11", 83051, 0.171, 0.268),
+  lt("3.5C x 25 mm2 LT PVC Cable", NEO, "DGVCL CPP Tender no 2615 opened on 17.11.2025 (PGVCL AT 2839 dated 23.04.2026)", "2025-10", 124200, 0.262, 0.422, 0, 800),
+  lt("3.5C x 50 mm2 LT PVC Cable", NEO, R2615, "2025-10", 191966.1, 0.478, 0.613),
+  lt("3.5C x 70 mm2 LT PVC Cable", NEO, R2615, "2025-10", 256517.8, 0.687, 0.707),
+  lt("3.5C x 150 mm2 LT PVC Cable", NEO, R2615, "2025-10", 527788.14, 1.464, 1.289),
+  one("1C x 35 + 1C x 16 + 25 mm2 LT AB Cable", "M/s Shree Vardhman Power (P) Limited., Rajasthan", "PGVCL AT no 2871 dated 04.05.2026 (Opened on 18.11.2025)", "2025-10", 69120, 0.101, 0.073, 0.046, 0.033, 0.024, 800),
+  one("3C x 35 + 1C x 16 + 25 mm2 LT AB Cable", PY, "MGVCL AT No. 847 dated 18.07.26 (Tender opened on 08.01.26)", "2025-12", 118200, 0.303, 0.073, 0.046, 0.099, 0.024, 0),
+  one("3C x 50 + 1C x 25 + 35 mm2 LT AB Cable", "M/s SHREE VARDHMAN POWER PVT.LTD., Jaipur", "MGVCL AT No. 784 dated 04.07.26 (Tender opened on 08.01.2026)", "2025-12", 188500, 0.411, 0.101, 0.073, 0.141, 0.029, 8000),
+  one("1C x 35 + 35 mm2 LT AB Cable", PY, "MGVCL LOA no 0715 dated 18.03.25 (opened on 20.01.2025)", "2024-12", 57100, 0.101, 0, 0.101, 0.033, 0.033, 0),
+  abc("11 kV 3C x 70 + 70 mm2 HT AB Cable", "MGVCL AT no. 524 dated 18.05.26 (Tender opened on 31.12.25)", "2025-11", 547320, 0.591, 0.197, 0.093, 0.594, 0.453, 10000),
+  abc("11 kV 3C x 95 + 80 mm2 HT AB Cable", "MGVCL AT no. 524 dated 18.05.26 (Tender opened on 31.12.25)", "2025-11", 664121, 0.822, 0.197, 0.102, 0.669, 0.492, 13000),
+  xl("3C x 95 mm2 11 kV XLPE Cable", "UGVCL CPP Tender no 1365 opened on 21.11.2025 (PGVCL AT No. 2896 dated 20.05.2026)", "2024-11", 584065, 0.821, 0.755, 0.0773, 1.647, 0.907, 5500, 350),
+  xl("3C x 185 mm2 11 kV XLPE Cable", R1365, "2025-10", 937082.26, 1.605, 0.968, 0.0943, 2.406, 1.113),
+  xl("3C x 240 mm2 11 kV XLPE Cable", R1365, "2025-10", 1153038.2, 2.099, 1.074, 0.1026, 2.744, 1.231),
+  xl("3C x 300 mm2 11 kV XLPE Cable", R1365, "2025-10", 1389277, 2.635, 1.167, 0.1102, 3.161, 1.318),
+  {id:"i" + (++_n), group:"Control cable", name:"10C x 2.5 mm2 Armoured Control LT PVC Cable", supplier:"M/s. Zenium Cables Limited, Thane", ref:"PGVCL AT No. 2866 dated 04.05.2026 (Tender opened on 19.08.2025)",
+    base:"2025-07", po:321028, ins:0, freight:0, gst:18, formula:"P = Po + CuF (Cu − Cuo) + CCFCu (Cc − Cco) + FeF (Fe − Feo)", terms:[T("Cu","CuF",0.235), T("Cc","CCFCu",0.337), T("Fe","FeF",0.325)]}
+];
+
+const defaults = {
+  pvMonth: "2026-08",
+  dataVersion: 2,
+  indices: [
+    {id:"al", name:"Aluminium(Al)"}, {id:"pvc", name:"PVC Compound (Cc)"}, {id:"pvc2", name:"XLPE Compound for LV (Cc)"},
+    {id:"xlpe", name:"XLPE Compound for MV (Cc)"}, {id:"fe", name:"Steel (Fe)"}, {id:"cu", name:"Copper (Cu)"},
+    {id:"tb", name:"TB"}, {id:"d", name:"D"}
+  ],
+// Month-wise values from IEEMA_Price_Updated-v3.xlsx (Jan-25 to Nov-26). Nov-24 and Dec-24 come from the PV sheets.
+  rates: [
+    {month:"2024-11", v:{al:255304, pvc:158325, xlpe:172809, cu:828067, fe:80250}},
+    {month:"2024-12", v:{al:252941, pvc2:147843}},
+    {month:"2025-01", v:{al:264189, pvc:159825, pvc2:154134, xlpe:176136, fe:76250, cu:837521, tb:93709, d:2200}},
+    {month:"2025-02", v:{al:274686, pvc:158825, pvc2:159158, xlpe:181567, fe:76250, cu:879199, tb:96223, d:2200}},
+    {month:"2025-03", v:{al:273787, pvc:158325, pvc2:155018, xlpe:180767, fe:76250, cu:914057, tb:96467, d:2200}},
+    {month:"2025-04", v:{al:242517, pvc:156325, pvc2:155947, xlpe:182533, fe:76250, cu:853722, tb:95340, d:2250}},
+    {month:"2025-05", v:{al:247433, pvc:154325, pvc2:151004, xlpe:181473, fe:78250, cu:881734, tb:92932, d:2300}},
+    {month:"2025-06", v:{al:255857, pvc:156075, pvc2:151416, xlpe:183840, fe:81250, cu:920211, tb:93051, d:2300}},
+    {month:"2025-07", v:{al:259138, pvc:156825, pvc2:157445, xlpe:190719, fe:81250, cu:917690, tb:93895, d:2300}},
+    {month:"2025-08", v:{al:261703, pvc:156825, pvc2:159166, xlpe:192858, fe:81250, cu:920071, tb:95496, d:2300}},
+    {month:"2025-09", v:{al:267048, pvc:158825, pvc2:159838, xlpe:191538, fe:81250, cu:957021, tb:97324, d:2300}},
+    {month:"2025-10", v:{al:279597, pvc:156825, pvc2:158844, xlpe:192963, fe:81250, cu:1027752, tb:97901, d:2200}},
+    {month:"2025-11", v:{al:285173, pvc:155325, pvc2:154032, xlpe:195396, fe:79250, cu:1035944, tb:97872, d:2200}},
+    {month:"2025-12", v:{al:298490, pvc:151825, pvc2:156296, xlpe:195005, fe:78250, cu:1144212, tb:99771, d:2200}},
+    {month:"2026-01", v:{al:334622, pvc:152825, pvc2:157215, xlpe:194965, fe:80250, cu:1275895, tb:99493, d:2250}},
+    {month:"2026-02", v:{al:326508, pvc:157825, pvc2:158621, xlpe:198367, fe:82250, cu:1263919, tb:99300, d:2300}},
+    {month:"2026-03", v:{al:369113, pvc:179801, pvc2:228692, xlpe:263727, fe:87250, cu:1245400, tb:138599, d:2400}},
+    {month:"2026-04", v:{al:406326, pvc:184208, pvc2:226038, xlpe:258284, fe:89250, cu:1296037, tb:155902, d:2500}},
+    {month:"2026-05", v:{al:418401, pvc:178375, pvc2:219178, xlpe:257517, fe:89250, cu:1385582, tb:185071, d:2500}},
+    {month:"2026-06", v:{al:396432, pvc:179375, pvc2:212429, xlpe:255544, fe:88250, cu:1369934, tb:180281, d:2500}},
+    {month:"2026-07", v:{al:369091, pvc:175375, pvc2:198325, xlpe:239096, fe:88250, cu:1376764, tb:169343, d:2500}},
+    {month:"2026-08", v:{al:375004, pvc:182375, pvc2:184245, xlpe:242099, fe:90250, cu:1454446, tb:167186, d:2350}},
+    {month:"2026-09", v:{al:376221, pvc:189375, pvc2:186462, xlpe:240427, fe:92250, cu:1469513, tb:173261, d:2350}},
+    {month:"2026-10", v:{al:344733, pvc:196375, pvc2:191261, xlpe:248379, fe:92250, cu:1472961, tb:178945, d:2550}},
+    {month:"2026-11", v:{al:341737, pvc:198375, pvc2:192471, xlpe:249038, fe:90250, cu:1311597, tb:179364, d:2450}}
+  ],
+  items: items,
+  rows: []
+};
+(function () { const it = items.find(x => x.name === "4C x 10 mm2 LT PVC Cable"); defaults.rows = [{item:it.id, base:it.base, po:it.po, ins:it.ins, freight:it.freight}]; })();
+
+const SYMBOLS = ["Al", "Cc", "PVCc", "Cu", "Fe", "TB", "D", "Other"];
+const SYM_IDX = {Al:"al", Cu:"cu", Fe:"fe", TB:"tb", D:"d", PVCc:"pvc"};
+// Cc depends on the type named in the item name; PVCc is always PVC Compound (Cc).
+function ccIndex(name) {
+  if (/HT AB Cable/i.test(name)) return "xlpe";      // XLPE Compound for MV (Cc)
+  if (/LT AB Cable/i.test(name)) return "pvc2";      // XLPE Compound for LV (Cc)
+  if (/XLPE Cable/i.test(name)) return "xlpe";       // XLPE Compound for MV (Cc)
+  if (/LT PVC Cable/i.test(name)) return "pvc";      // PVC Compound (Cc)
+  return null;
+}
+function resolveIdx(it, t) {
+  if (t.sym === "Cc") return ccIndex(it.name) || t.idx;
+  return SYM_IDX[t.sym] || t.idx;
+}
+const OIL = ["tb", "d"];   // rates used only by the EHV Grade X-mer Oil formula
+const NAME_MAP = {
+  "2C x 2.5 mm2 Armoured Cable":"2C x 2.5 mm2 Armoured LT PVC Cable",
+  "3.5C x 25 mm2 LT PVC Cable (Neocab)":"3.5C x 25 mm2 LT PVC Cable", "3.5C x 25 mm2 LT PVC Cable (Suyog)":"3.5C x 25 mm2 LT PVC Cable",
+  "1C x 35 + 1C x 16 + 25 mm2 Cable":"1C x 35 + 1C x 16 + 25 mm2 LT AB Cable", "3C x 35 + 1C x 16 + 25 mm2 Cable":"3C x 35 + 1C x 16 + 25 mm2 LT AB Cable",
+  "3C x 50 + 1C x 25 + 35 mm2 Cable":"3C x 50 + 1C x 25 + 35 mm2 LT AB Cable", "1C x 35 + 35 mm2 Cable":"1C x 35 + 35 mm2 LT AB Cable",
+  "11 kV 3C x 70 + 70 mm2 ABC Cable":"11 kV 3C x 70 + 70 mm2 HT AB Cable", "11 kV 3C x 95 + 80 mm2 ABC Cable":"11 kV 3C x 95 + 80 mm2 HT AB Cable",
+  "10C x 2.5 mm2 Armoured Control Cable":"10C x 2.5 mm2 Armoured Control LT PVC Cable"
+};
+const IDX_OLD = {al:"Aluminium (Al)", pvc:"PVC compound (Cc, PVCc)", pvc2:"PVC compound (CC)", xlpe:"XLPE compound", cu:"Copper (Cu, SMIF)"};
+const IDX_NEW = {al:"Aluminium(Al)", pvc:"PVC Compound (Cc)", pvc2:"XLPE Compound for LV (Cc)", xlpe:"XLPE Compound for MV (Cc)", cu:"Copper (Cu)"};
+const IDX_ORDER = ["al", "pvc", "pvc2", "xlpe", "fe", "cu", "tb", "d"];
+function migrate(o) {
+  (o.items || []).forEach(it => { if (NAME_MAP[it.name]) it.name = NAME_MAP[it.name]; it.name = (it.name || "").trim(); });
+  (o.items || []).forEach(it => (it.terms || []).forEach(t => {
+    if (t.sym) return;
+    const m = {al:"Al", cu:"Cu", fe:"Fe", tb:"TB", d:"D"};
+    if (m[t.idx]) t.sym = m[t.idx];
+    else if (t.idx === "pvc" && /(HT AB|XLPE) Cable/i.test(it.name)) t.sym = "PVCc";
+    else if (["pvc", "pvc2", "xlpe"].includes(t.idx)) t.sym = "Cc";
+    else t.sym = "Other";
+  }));
+  if ((o.dataVersion || 0) < 2) {
+    const fresh = JSON.parse(JSON.stringify(defaults.rates));
+    const keep = (o.rates || []).filter(r => r.month && r.month !== "2026-07" && !fresh.some(f => f.month === r.month));
+    o.rates = [...fresh, ...keep].sort((a, b) => a.month.localeCompare(b.month));
+    if (o.pvMonth === "2026-07") o.pvMonth = "2026-08";
+    o.dataVersion = 2;
+  }
+  const gone = (o.items || []).filter(it => /suyog/i.test(it.supplier || "") && /^3\.5C x 25 mm2 LT PVC Cable/.test(it.name));
+  if (gone.length) {
+    o.items = o.items.filter(it => !gone.includes(it));
+    const f = o.items[0];
+    (o.rows || []).forEach(r => { if (gone.some(g => g.id === r.item)) Object.assign(r, {item:f.id, base:f.base, po:f.po, ins:f.ins, freight:f.freight}); });
+  }
+  (o.indices || []).forEach(ix => { if (IDX_OLD[ix.id] && ix.name === IDX_OLD[ix.id]) ix.name = IDX_NEW[ix.id]; });
+  const rank = ix => { const k = IDX_ORDER.indexOf(ix.id); return k < 0 ? 99 : k; };
+  if (o.indices) o.indices.sort((a, b) => rank(a) - rank(b));
+  return o;
+}
+let S = load();
+function load() {
+  try { const t = localStorage.getItem(KEY); if (t) return migrate(JSON.parse(t)); } catch (e) {}
+  return JSON.parse(JSON.stringify(defaults));
+}
+
+// Two cables can share a name (two 3.5C x 25 orders), so add the supplier to tell them apart.
+function itemLabel(it) {
+  const dup = S.items.filter(x => x.name.trim() === it.name.trim()).length > 1;
+  if (!dup) return it.name;
+  const sup = (it.supplier || "").replace(/^M\/s\.?\s*/i, "").split(",")[0].replace(/\s+(Private|Pvt\.?|Limited|Ltd)\b.*$/i, "").trim();
+  return it.name + (sup ? " — " + sup : "");
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+const idxName = id => (S.indices.find(i => i.id === id) || {name:id}).name;
+function getRate(month, idx) {
+  const rec = S.rates.find(r => r.month === month);
+  const v = rec && rec.v ? rec.v[idx] : undefined;
+  return (v === undefined || v === null || v === "") ? null : +v;
+}
+const rowFrom = it => ({item:it.id, base:it.base, po:it.po, ins:it.ins, freight:it.freight});
+
+function evalRow(r) {
+  const it = S.items.find(x => x.id === r.item);
+  if (!it) return null;
+  const pm = S.pvMonth, bm = r.base || it.base || "";
+  const terms = [];
+  let adj = 0, ok = true;
+  it.terms.forEach(t => {
+    const idx = resolveIdx(it, t);
+    const cur = getRate(pm, idx), base = getRate(bm, idx), needed = t.f !== 0;
+    const a = !needed ? 0 : (cur !== null && base !== null) ? t.f * (cur - base) : null;
+    if (a === null) ok = false; else adj += a;
+    terms.push({idx, sym:t.sym, label:t.label, f:t.f, name:idxName(idx), cur, base, a, needed});
+  });
+  const ins = r.ins === undefined ? it.ins : r.ins, freight = r.freight === undefined ? it.freight : r.freight;
+  const P = r.po + adj, forP = P + ins + freight, gst = forP * it.gst / 100, end = forP + gst;
+  return {it, pm, bm, terms, adj, P, ins, freight, forP, gst, end, ok};
+}
+
+// ---------- calculation display ----------
+const lastEnd = {};
+const addBtn = (month, idx, text) => `<button class="mini" data-addrate="${month}|${idx}">${text}</button>`;
+
+function calcHTML(r, i) {
+  const e = evalRow(r);
+  if (!e) return "";
+  const termRows = e.terms.map(t => {
+    const show = (v, month) => v !== null ? n0(v) : t.needed ? addBtn(month, t.idx, "Add " + ML(month) + " rate") : "–";
+    return `<tr><td>${t.name} <small>(${t.label}, ${t.sym})</small></td><td class="work">${t.f} × (${show(t.cur, e.pm)} − ${show(t.base, e.bm)})</td>
+      <td class="amt ${t.a === null ? "" : cls(t.a)}">${t.a === null ? "–" : sgn(t.a)}</td></tr>`;
+  }).join("");
+  const val = (ok, v) => ok ? v : "–";
+  const key = e.ok ? e.end.toFixed(4) : "x";
+  const changed = lastEnd[i] !== undefined && lastEnd[i] !== key;
+  lastEnd[i] = key;
+  const pct = r.po ? e.adj / r.po * 100 : 0;
+  const chips = e.ok ? `<div class="chips">
+      <span class="chip">Variation <b class="${cls(e.adj)}">${sgn(e.adj)}</b></span>
+      <span class="chip">Change on Po <b class="${cls(pct)}">${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(2)}%</b></span></div>` : "";
+  const src = ["Cc", "PVCc"].map(sy => { const t = e.terms.find(x => x.sym === sy); return t ? `${sy} from ${t.name}` : ""; }).filter(Boolean).join(" · ");
+  return `<div class="formula">${e.it.formula || ""}</div>${src ? `<p class="note" style="margin:-4px 0 12px">${src}</p>` : ""}${chips}<table class="steps">
+    <thead><tr><th>Item</th><th>Working: factor × (PV ${ML(e.pm)} rate − base ${ML(e.bm)} rate)</th><th>₹</th></tr></thead>
+    <tbody>
+      <tr><td>Po (confirmed price)</td><td class="work"></td><td class="amt">${fmt(r.po)}</td></tr>
+      ${termRows}
+      <tr class="sub"><td>Ex-works price (P)</td><td class="work">Po + variation</td><td class="amt">${val(e.ok, fmt(e.P))}</td></tr>
+      <tr><td>Insurance charge</td><td class="work"></td><td class="amt">${sgn(e.ins)}</td></tr>
+      <tr><td>Freight</td><td class="work"></td><td class="amt">${sgn(e.freight)}</td></tr>
+      <tr class="sub"><td>F.O.R. price</td><td class="work">P + insurance + freight</td><td class="amt">${val(e.ok, fmt(e.forP))}</td></tr>
+      <tr><td>GST ${e.it.gst}%</td><td class="work">on F.O.R. price</td><td class="amt">${e.ok ? "+" + fmt(e.gst) : "–"}</td></tr>
+      <tr class="end"><td>End cost with GST</td><td class="work">${e.ok ? "" : "Add the missing rates above"}</td><td class="amt"><span class="${changed ? "flash" : ""}" style="display:inline-block">${e.ok ? "₹ " + fmt(e.end) : "–"}</span></td></tr>
+    </tbody></table>
+    <div class="src">${e.it.supplier || ""}${e.it.ref ? " · " + e.it.ref : ""}</div>`;
+}
+
+function monthList(extra) {
+  const months = [...new Set(S.rates.map(r => r.month).filter(Boolean))].sort();
+  if (extra && !months.includes(extra)) { months.push(extra); months.sort(); }
+  return months;
+}
+function itemOptions(sel) {
+  const groups = [];
+  S.items.forEach(i => { const g = i.group || "Other"; if (!groups.includes(g)) groups.push(g); });
+  return groups.map(g => `<optgroup label="${g}">${S.items.filter(i => (i.group || "Other") === g)
+    .map(i => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${itemLabel(i)}</option>`).join("")}</optgroup>`).join("");
+}
+
+function renderRows() {
+  $("rows").innerHTML = S.rows.map((r, i) => {
+    const it = S.items.find(x => x.id === r.item) || {};
+    const bm = r.base || it.base || "";
+    return `<article class="line">
+    <div class="lh"><b>Cable ${i + 1}</b><button class="x" data-delrow="${i}" aria-label="Remove cable ${i + 1}">Remove</button></div>
+    <div class="lbody">
+      <div class="lin">
+        <div><label for="sel${i}">Cable</label><select id="sel${i}" data-r="${i}" data-k="item">${itemOptions(r.item)}</select></div>
+        <div><label for="bm${i}">Base month (from tender)</label><select id="bm${i}" data-r="${i}" data-k="base">${monthList(bm).map(m => `<option value="${m}" ${m === bm ? "selected" : ""}>${ML(m)}</option>`).join("")}</select></div>
+        <div><label for="po${i}">Po (₹ per unit)</label><input id="po${i}" type="number" step="any" data-r="${i}" data-k="po" value="${r.po}"></div>
+        <div><label for="in${i}">Insurance charge (₹)</label><input id="in${i}" type="number" step="any" data-r="${i}" data-k="ins" value="${r.ins === undefined ? "" : r.ins}" placeholder="0"></div>
+        <div><label for="fr${i}">Freight (₹)</label><input id="fr${i}" type="number" step="any" data-r="${i}" data-k="freight" value="${r.freight === undefined ? "" : r.freight}" placeholder="0"></div>
+      </div>
+      <div class="lcalc" id="c${i}"></div>
+    </div></article>`;
+  }).join("");
+}
+
+function calc() {
+  $("status").textContent = "PV month " + ML(S.pvMonth);
+  let missing = false;
+  S.rows.forEach((r, i) => {
+    const e = evalRow(r);
+    if (e && !e.ok) missing = true;
+    const el = $("c" + i); if (el) el.innerHTML = calcHTML(r, i);
+  });
+  $("warn").textContent = missing ? "Some rates are missing for the selected months. Use the \"Add\" buttons in the calculation below to enter them." : "";
+}
+
+function renderMonthSelects() {
+  const months = monthList();
+  if (!S.pvMonth && months.length) S.pvMonth = months[months.length - 1];
+  $("pvMonth").innerHTML = monthList(S.pvMonth).map(m => `<option value="${m}" ${m === S.pvMonth ? "selected" : ""}>${ML(m)}</option>`).join("");
+}
+
+// ---------- add-rates dialog ----------
+function fillDlg() {
+  const m = $("dMonth").value, rec = S.rates.find(r => r.month === m);
+  const field = ix => `<div><label for="dv_${ix.id}">${ix.name}</label>
+    <input id="dv_${ix.id}" type="number" step="any" value="${rec && rec.v[ix.id] !== undefined ? rec.v[ix.id] : ""}"></div>`;
+  const main = S.indices.filter(ix => !OIL.includes(ix.id)), oil = S.indices.filter(ix => OIL.includes(ix.id));
+  $("dFields").innerHTML = main.map(field).join("") +
+    (oil.length ? `<p class="note" style="grid-column:1/-1;margin:6px 0 0">Transformer oil rates (used only by EHV Grade X-mer Oil)</p>` + oil.map(field).join("") : "");
+  $("dHint").textContent = rec ? "Rates already exist for this month. Saving will update them. Leave a box empty if it does not apply." : "This month is new and will be added to the month lists. Leave a box empty if it does not apply.";
+}
+function openDlg(month, focusIdx) {
+  const months = monthList();
+  $("dMonth").value = month || (months.length ? nextMonth(months[months.length - 1]) : "");
+  fillDlg();
+  $("dUse").value = month ? "keep" : "pv";
+  const dlg = $("dlg");
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  const f = focusIdx ? $("dv_" + focusIdx) : document.querySelector("#dFields input");
+  if (f) f.focus();
+}
+function closeDlg() { const dlg = $("dlg"); if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+$("dMonth").addEventListener("input", fillDlg);
+$("dCancel").onclick = closeDlg;
+$("dSave").onclick = () => {
+  const m = $("dMonth").value;
+  if (!m) { $("dHint").textContent = "Choose a month first."; return; }
+  let rec = S.rates.find(r => r.month === m);
+  if (!rec) { rec = {month:m, v:{}}; S.rates.push(rec); }
+  S.indices.forEach(ix => { const val = $("dv_" + ix.id).value; if (val === "") delete rec.v[ix.id]; else rec.v[ix.id] = +val; });
+  S.rates.sort((a, b) => (a.month || "").localeCompare(b.month || ""));
+  if ($("dUse").value === "pv") S.pvMonth = m;
+  save(); closeDlg(); renderMonthSelects(); renderSettings(); renderRows(); calc();
+};
+$("addRates").onclick = () => openDlg("");
+
+// ---------- settings ----------
+const openItems = new Set();
+function fetchedHTML(i, j) {
+  const it = S.items[i], t = it.terms[j];
+  const auto = t.sym === "Cc" ? ccIndex(it.name) : SYM_IDX[t.sym];
+  if (auto) return idxName(auto);
+  return `<select data-it="${i}" data-t="${j}" data-k="idx">${S.indices.map(ix => `<option value="${ix.id}" ${ix.id === t.idx ? "selected" : ""}>${ix.name}</option>`).join("")}</select>`;
+}
+function refreshFetched(i) { S.items[i].terms.forEach((t, j) => { const c = document.querySelector(`[data-fc="${i}:${j}"]`); if (c) c.innerHTML = fetchedHTML(i, j); }); }
+function renderSettings() {
+  $("items").innerHTML = S.items.map((it, i) => `<details class="item" data-iid="${it.id}" ${openItems.has(it.id) ? "open" : ""}>
+    <summary>${it.name}</summary>
+    <div class="grid">
+      <div><label>Cable</label><input data-it="${i}" data-k="name" value="${it.name}"></div>
+      <div><label>Group</label><input data-it="${i}" data-k="group" value="${it.group || ""}"></div>
+      <div><label>Supplier</label><input data-it="${i}" data-k="supplier" value="${it.supplier}"></div>
+      <div><label>AT / LOA / tender reference</label><input data-it="${i}" data-k="ref" value="${it.ref}"></div>
+    </div>
+    <div class="grid">
+      <div><label>Formula text</label><input data-it="${i}" data-k="formula" value="${it.formula || ""}"></div>
+    </div>
+    <div class="grid">
+      <div><label>Base month (month before tender opening)</label><input type="month" data-it="${i}" data-k="base" value="${it.base || ""}"></div>
+      <div><label>Po, default (₹/unit)</label><input type="number" step="any" data-it="${i}" data-k="po" value="${it.po}"></div>
+      <div><label>Insurance (₹/unit)</label><input type="number" step="any" data-it="${i}" data-k="ins" value="${it.ins}"></div>
+      <div><label>Freight (₹/unit)</label><input type="number" step="any" data-it="${i}" data-k="freight" value="${it.freight}"></div>
+      <div><label>GST %</label><input type="number" step="any" data-it="${i}" data-k="gst" value="${it.gst}"></div>
+    </div>
+    <table class="plain" style="min-width:0"><thead><tr><th>Term name</th><th>Symbol</th><th>Rate fetched from</th><th>Factor</th><th></th></tr></thead><tbody>
+    ${it.terms.map((t, j) => `<tr>
+      <td><input data-it="${i}" data-t="${j}" data-k="label" value="${t.label}"></td>
+      <td><select data-it="${i}" data-t="${j}" data-k="sym">${SYMBOLS.map(sy => `<option ${sy === t.sym ? "selected" : ""}>${sy}</option>`).join("")}</select></td>
+      <td data-fc="${i}:${j}" style="text-align:left">${fetchedHTML(i, j)}</td>
+      <td><input type="number" step="any" data-it="${i}" data-t="${j}" data-k="f" value="${t.f}"></td>
+      <td><button class="x" data-delterm="${i}:${j}" aria-label="Remove term">✕</button></td></tr>`).join("")}
+    </tbody></table>
+    <div class="bar"><button data-addterm="${i}">Add term</button><button data-delitem="${i}">Remove cable</button></div>
+  </details>`).join("");
+
+  $("rateTable").innerHTML = `<thead><tr><th>Month</th>${S.indices.map((ix, x) =>
+    `<th><input data-ix="${x}" value="${ix.name}" aria-label="Rate type name"><button class="x" data-delidx="${x}" aria-label="Remove rate type">✕</button></th>`).join("")}<th></th></tr></thead>
+    <tbody>${S.rates.map((r, m) => `<tr><td><input type="month" data-m="${m}" data-k="month" value="${r.month}" aria-label="Month"></td>
+      ${S.indices.map(ix => `<td><input type="number" step="any" data-m="${m}" data-x="${ix.id}" value="${r.v[ix.id] ?? ""}" aria-label="${ix.name}"></td>`).join("")}
+      <td><button class="x" data-delmonth="${m}" aria-label="Remove month">✕</button></td></tr>`).join("")}</tbody>`;
+}
+document.addEventListener("toggle", e => {
+  const d = e.target; if (!d.dataset || !d.dataset.iid) return;
+  if (d.open) openItems.add(d.dataset.iid); else openItems.delete(d.dataset.iid);
+}, true);
+
+function showTab(name) {
+  $("tabDash").hidden = name !== "dash"; $("tabSet").hidden = name !== "set";
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+}
+
+// ---------- events ----------
+document.addEventListener("input", e => {
+  const t = e.target, d = t.dataset, k = d.k;
+  const num = v => (v === "" ? 0 : +v) || 0;
+  if (t.id === "dMonth") return;
+  if (d.r !== undefined) {
+    const r = S.rows[+d.r];
+    if (k === "item") { const it = S.items.find(x => x.id === t.value); Object.assign(r, it ? rowFrom(it) : {item:t.value}); delete lastEnd[+d.r]; save(); renderRows(); calc(); return; }
+    r[k] = k === "base" ? t.value : num(t.value);
+  } else if (d.it !== undefined) {
+    const it = S.items[+d.it];
+    if (d.t !== undefined) { const tm = it.terms[+d.t]; tm[k] = k === "f" ? num(t.value) : t.value; if (k === "sym") refreshFetched(+d.it); }
+    else it[k] = ["name","group","supplier","ref","formula","base"].includes(k) ? t.value : num(t.value);
+    if (k === "name") { const s = t.closest("details").querySelector("summary"); if (s) s.textContent = t.value; refreshFetched(+d.it); }
+    if (k === "name" || k === "group" || k === "base") renderRows();
+  } else if (d.m !== undefined) {
+    const rec = S.rates[+d.m];
+    if (k === "month") { rec.month = t.value; renderMonthSelects(); renderRows(); }
+    else if (t.value === "") delete rec.v[d.x]; else rec.v[d.x] = +t.value;
+  } else if (t.id === "pvMonth") { S.pvMonth = t.value; }
+  else return;
+  save(); calc();
+});
+
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.ix !== undefined) { S.indices[+t.dataset.ix].name = t.value; save(); renderSettings(); calc(); }
+});
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.tab) { showTab(d.tab); return; }
+  if (d.addrate !== undefined) { const [m, ix] = d.addrate.split("|"); openDlg(m, ix); return; }
+  if (d.delrow !== undefined) {
+    S.rows.splice(+d.delrow, 1);
+    if (!S.rows.length) S.rows.push(rowFrom(S.items[0]));
+    for (const k in lastEnd) delete lastEnd[k];
+    save(); renderRows(); calc(); return;
+  }
+  if (d.addterm !== undefined) { S.items[+d.addterm].terms.push({sym:"Al", idx:"al", label:"New", f:0}); save(); renderSettings(); calc(); return; }
+  if (d.delterm !== undefined) { const [i, j] = d.delterm.split(":").map(Number); S.items[i].terms.splice(j, 1); save(); renderSettings(); calc(); return; }
+  if (d.delitem !== undefined && S.items.length > 1) {
+    const id = S.items[+d.delitem].id; S.items.splice(+d.delitem, 1);
+    S.rows.forEach(r => { if (r.item === id) Object.assign(r, rowFrom(S.items[0])); });
+    save(); renderSettings(); renderRows(); calc(); return;
+  }
+  if (d.delmonth !== undefined) { S.rates.splice(+d.delmonth, 1); save(); renderSettings(); renderMonthSelects(); renderRows(); calc(); return; }
+  if (d.delidx !== undefined && S.indices.length > 1) {
+    const id = S.indices[+d.delidx].id; S.indices.splice(+d.delidx, 1);
+    S.rates.forEach(r => delete r.v[id]); S.items.forEach(it => it.terms = it.terms.filter(t => t.idx !== id));
+    save(); renderSettings(); calc();
+  }
+});
+
+$("add").onclick = () => { S.rows.push(rowFrom(S.items[0])); save(); renderRows(); calc(); };
+$("addItem").onclick = () => {
+  const months = monthList();
+  S.items.push({id:uid("i"), group:"Other", name:"New cable", supplier:"", ref:"", base:months[0] || "", po:0, ins:0, freight:0, gst:18, formula:"", terms:[{sym:"Al", idx:"al", label:"New", f:0}, {sym:"Cc", idx:"pvc", label:"New", f:0}]});
+  openItems.add(S.items[S.items.length - 1].id);
+  save(); renderSettings(); renderRows(); calc();
+};
+$("addMonth").onclick = () => { S.rates.push({month:"", v:{}}); save(); renderSettings(); };
+$("addIdx").onclick = () => { S.indices.push({id:uid("x"), name:"New rate type"}); save(); renderSettings(); calc(); };
+$("export").onclick = () => { $("backup").value = JSON.stringify(S, null, 1); };
+$("import").onclick = () => {
+  try {
+    const o = migrate(JSON.parse($("backup").value));
+    if (!Array.isArray(o.items) || !Array.isArray(o.rates) || !Array.isArray(o.indices) || !o.items.length) throw 0;
+    if (!Array.isArray(o.rows) || !o.rows.length) o.rows = [rowFrom(o.items[0])];
+    S = o; renderMonthSelects(); save(); renderSettings(); renderRows(); calc();
+  } catch (err) { alert("That text is not valid settings data."); }
+};
+
+renderMonthSelects(); renderSettings(); renderRows(); calc(); $("export").click();
+</script>
+</body>
+</html>
